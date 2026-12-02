@@ -1,7 +1,7 @@
 {
-  "id": "toast-obsidian-learning-tracker",
-  "name": "Toast-Obsidian Learning Tracker",
-  "version": "1.2.0",
+  "id": "toast-learning-tracker",
+  "name": "Toast Learning Tracker",
+  "version": "1.3.0",
   "minAppVersion": "1.5.0",
   "description": "本地笔记学习记录、随机学习、Markdown 感悟及查漏补缺中心。",
   "author": "Toast",
