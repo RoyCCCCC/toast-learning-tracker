@@ -23,6 +23,8 @@ jobs:
           python-version: '3.12'
       - name: Install build and test dependencies
         run: npm install --no-audit --no-fund
+      - name: Record the resolved dependency lock
+        run: cat package-lock.json
       - name: Type-check the Markdown editor
         run: npm run typecheck
       - name: Build the installable plugin
@@ -41,5 +43,3 @@ jobs:
           name: install-package
           path: dist/*.zip
           if-no-files-found: error
-      - name: Record the resolved dependency lock
-        run: cat package-lock.json

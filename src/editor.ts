@@ -42,10 +42,10 @@ const formatLink = (view: EditorView): boolean => {
 };
 
 export const formatKeymap = [
-  { key: 'Mod-b', run: surround('**', '**') },
-  { key: 'Mod-i', run: surround('*', '*') },
-  { key: 'Mod-k', run: formatLink },
-  { key: 'Mod-Shift-z', run: redo },
+  { key: 'Mod-b', run: surround('**', '**'), stopPropagation: true },
+  { key: 'Mod-i', run: surround('*', '*'), stopPropagation: true },
+  { key: 'Mod-k', run: formatLink, stopPropagation: true },
+  { key: 'Mod-Shift-z', run: redo, stopPropagation: true },
 ];
 
 export function createReflectionEditor(

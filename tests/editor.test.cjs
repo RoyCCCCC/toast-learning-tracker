@@ -57,7 +57,8 @@ test('CodeMirror continues Markdown lists and uses Mod+Z and Mod+Shift+Z', () =>
     assert.equal(editor.value().body, '- item\n- ');
     keyboard(target, 'z', { ctrlKey: true });
     assert.equal(editor.value().body, '- item');
-    keyboard(target, 'Z', { ctrlKey: true, shiftKey: true });
+    // CodeMirror uses the physical letter's legacy key code to resolve shifted Mod shortcuts.
+    keyboard(target, 'Z', { code: 'KeyZ', keyCode: 90, ctrlKey: true, shiftKey: true });
     assert.equal(editor.value().body, '- item\n- ');
   } finally {
     instance.dispose();
