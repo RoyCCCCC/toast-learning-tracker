@@ -69,9 +69,32 @@ function learningPreview(s,today,created){
 }
 function reflectionRows(rows){return rows.filter(r=>r.s.exists&&!r.error).flatMap(r=>r.s.notes.map((raw,index)=>{const m=raw.match(/^(\d{4}-\d{2}-\d{2}) \| ([\s\S]*)$/);const d=m&&r.s.dates.includes(m[1])?m[1]:null;return {file:r.file,tags:r.tags,index,raw,date:d,body:m?m[2]:raw,number:d?r.s.dates.indexOf(d)+1+Number(r.s.unknown):null,star:r.s.stars.includes(index)};}));}
 function filterReflections(rows,f,today){const q=(f.q||'').trim().toLowerCase();return rows.filter(r=>(!q||(`${r.file.path}\n${r.body}`).toLowerCase().includes(q))&&(f.tag==='all'||r.tags.includes(f.tag))&&(!f.star||r.star)&&(f.period==='all'||(r.date&&dateDiff(r.date,today)>=0&&dateDiff(r.date,today)<({today:1,week:7,month:30}[f.period]||1)))).sort((a,b)=>{if(!a.date||!b.date)return a.date?-1:b.date?1:a.file.path.localeCompare(b.file.path)||a.index-b.index;return (f.sort==='old'?a.date.localeCompare(b.date):b.date.localeCompare(a.date))||a.file.path.localeCompare(b.file.path)||(f.sort==='old'?a.index-b.index:b.index-a.index);});}
-function filterNotes(rows, f, today, minDays) {
-  let list=rows.filter(r=>!r.error&&(f.count==='untracked'?!r.s.exists:f.count==='paused'?r.s.exists&&!r.s.tracking:r.s.tracking)&&(f.count==='all'||f.count==='untracked'||f.count==='paused'||(f.count==='old'?r.days!==null&&r.days>=minDays:f.count==='unknown'?r.days===null:f.count==='5+'?r.s.count>=5:r.s.count===Number(f.count)))&&(f.tag==='all'||r.tags.includes(f.tag))&&(f.folder==='all'||(r.file.parent?.path||'/')===f.folder)&&(!f.q||r.file.path.toLowerCase().includes(f.q.toLowerCase()))&&(f.period==='all'||r.s.dates.some(d=>{const diff=dateDiff(d,today);return diff>=0&&diff<(f.period==='today'?1:f.period==='week'?7:30);})));list.sort((a,b)=>f.sort==='name'?a.file.path.localeCompare(b.file.path):f.sort==='few'?a.s.count-b.s.count||(b.days??Infinity)-(a.days??Infinity):f.sort==='recent'?(a.days??Infinity)-(b.days??Infinity):(b.days??Infinity)-(a.days??Infinity));
-  return list;
+function filterNotes(rows, filters, today, minDays) {
+  const query = filters.q.toLowerCase();
+  const period = { today: 1, week: 7, month: 30 }[filters.period];
+  const list = rows.filter(row => {
+    if (row.error || (filters.tag !== 'all' && !row.tags.includes(filters.tag))) return false;
+    if (filters.folder !== 'all' && (row.file.parent?.path || '/') !== filters.folder) return false;
+    if (query && !row.file.path.toLowerCase().includes(query)) return false;
+    if (period && !row.s.dates.some(date => {
+      const age = dateDiff(date, today);
+      return age >= 0 && age < period;
+    })) return false;
+    if (filters.count === 'untracked') return !row.s.exists;
+    if (filters.count === 'paused') return row.s.exists && !row.s.tracking;
+    if (!row.s.tracking) return false;
+    if (filters.count === 'all') return true;
+    if (filters.count === 'old') return row.days !== null && row.days >= minDays;
+    if (filters.count === 'unknown') return row.days === null;
+    if (filters.count === '5+') return row.s.count >= 5;
+    return row.s.count === Number(filters.count);
+  });
+  return list.sort((a, b) => {
+    if (filters.sort === 'name') return a.file.path.localeCompare(b.file.path);
+    const byAge = (b.days ?? Infinity) - (a.days ?? Infinity);
+    if (filters.sort === 'few') return a.s.count - b.s.count || byAge;
+    return filters.sort === 'recent' ? -byAge : byAge;
+  });
 }
 function randomCandidates(rows,today,skip=true){return rows.filter(r=>!r.error&&r.s.tracking&&(!skip||!r.s.dates.includes(today)));}
 function exportMarkdown(rows){return '# 学习感悟汇总\n\n'+rows.map(r=>`## ${r.date||'日期未知'} · ${r.file.basename.replace(/\r?\n/g,' ')}\n\n来源：[[${r.file.path.replace(/\.md$/i,'')}]]${r.star?' · ★ 星标':''}${r.number?' · 第 '+r.number+' 次学习':''}\n\n${r.body}\n`).join('\n---\n\n');}
@@ -249,17 +272,74 @@ class TrackerView extends ItemView{
     const status=el(root,'div',undefined,'tlt-actions');el(status,'span',`未初始化 ${untracked.length} · 已暂停 ${paused.length} · 属性异常 ${errors.length}`,'tlt-muted');btn(status,'批量初始化旧笔记',()=>p.bulk());if(errors.length)btn(status,'查看异常',()=>new Confirm(p.app,'属性异常','以下笔记未被修改。请检查同名属性。',errors.slice(0,100).map(r=>r.file.path+'：'+r.error),()=>{}).open());
     const dist=el(root,'section',undefined,'tlt-section');el(dist,'h3','学习次数分布');for(const [key,label] of [['1','1次'],['2','2次'],['3','3次'],['4','4次'],['5+','5次及以上']]){const n=tracked.filter(r=>key==='5+'?r.s.count>=5:r.s.count===Number(key)).length;const line=el(dist,'div',undefined,'tlt-dist');el(line,'span',label);const track=el(line,'div',undefined,'tlt-track');const bar=el(track,'div',undefined,'tlt-bar');bar.style.width=(tracked.length?n/tracked.length*100:0)+'%';el(line,'span',n+' 篇','tlt-muted');line.addEventListener('click',()=>{this.filters.count=key;this.limit=100;this.render();});}
     const heat=el(root,'section',undefined,'tlt-section');el(heat,'h3','学习热力图 · 最近 12 周');const daily=new Map();for(const r of rows.filter(r=>r.s.exists&&!r.error))for(const d of r.s.dates)daily.set(d,(daily.get(d)||0)+1);const hg=el(heat,'div',undefined,'tlt-heat');const now=new Date();now.setHours(12,0,0,0);const endOffset=(7-now.getDay())%7;for(let i=83-endOffset;i>=-endOffset;i--){const d=new Date(now);d.setDate(d.getDate()-i);const k=day(d),n=daily.get(k)||0;const cell=el(hg,'button',undefined,`tlt-cell tlt-level-${i<0?0:Math.min(n,4)}`);cell.title=i<0?'未来日期':`${k} · ${n} 篇`;cell.setAttribute('aria-label',cell.title);cell.disabled=i<0;cell.addEventListener('click',()=>p.daily(k));}el(heat,'div','仅统计真实日期；历史未知日期不计入热力图。','tlt-muted');
-    const controls=el(root,'section',undefined,'tlt-section');el(controls,'h3','查漏补缺');const f=this.filters, redraw=(k,v)=>{f[k]=v;this.limit=100;this.render();};const filterRow=el(controls,'div',undefined,'tlt-filters');const options=[['all','全部追踪'],['1','1 次'],['2','2 次'],['3','3 次'],['4','4 次'],['5+','≥5 次'],['old',`${p.settings.minDays} 天未学`],['unknown','最近日期未知'],['untracked','未初始化'],['paused','已暂停']];select(filterRow,options,f.count,v=>redraw('count',v));const tags=[...new Set(rows.flatMap(r=>r.tags))].sort();select(filterRow,[['all','全部标签'],...tags.map(t=>[t,t])],f.tag,v=>redraw('tag',v));const fs=[...new Set(rows.map(r=>r.file.parent?.path||'/'))].sort();select(filterRow,[['all','全部文件夹'],...fs.map(t=>[t,t])],f.folder,v=>redraw('folder',v));select(filterRow,[['all','全部日期'],['today','今天学习'],['week','最近7天学习'],['month','最近30天学习']],f.period,v=>redraw('period',v));select(filterRow,[['old','最久未学习'],['few','次数从少到多'],['recent','最近学习'],['name','笔记名称']],f.sort,v=>redraw('sort',v));const q=el(filterRow,'input');q.type='search';q.placeholder='搜索笔记名称';q.value=f.q;q.addEventListener('change',()=>redraw('q',q.value));q.addEventListener('keydown',e=>{if(e.key==='Enter')redraw('q',q.value);});
-    const list = filterNotes(rows, f, today, p.settings.minDays);
+    const controls = el(root, 'section', undefined, 'tlt-section');
+    el(controls, 'h3', '查漏补缺');
+    const f = this.filters;
+    const filterRow = el(controls, 'div', undefined, 'tlt-filters');
+    const options = [
+      ['all','全部追踪'], ['1','1 次'], ['2','2 次'], ['3','3 次'], ['4','4 次'], ['5+','≥5 次'],
+      ['old', p.settings.minDays + ' 天未学'], ['unknown','最近日期未知'],
+      ['untracked','未初始化'], ['paused','已暂停'],
+    ];
+    const changeFilter = (key, value) => {
+      f[key] = value;
+      this.limit = 100;
+      drawNotes();
+    };
+    select(filterRow, options, f.count, value => changeFilter('count', value));
+    const tags = [...new Set(rows.flatMap(row => row.tags))].sort();
+    select(filterRow, [['all','全部标签'], ...tags.map(tag => [tag, tag])], f.tag, value => changeFilter('tag', value));
+    const folders = [...new Set(rows.map(row => row.file.parent?.path || '/'))].sort();
+    select(filterRow, [['all','全部文件夹'], ...folders.map(folder => [folder, folder])], f.folder, value => changeFilter('folder', value));
+    const periods = [['all','全部日期'], ['today','今天学习'], ['week','最近7天学习'], ['month','最近30天学习']];
+    select(filterRow, periods, f.period, value => changeFilter('period', value));
+    const sorts = [['old','最久未学习'], ['few','次数从少到多'], ['recent','最近学习'], ['name','笔记名称']];
+    select(filterRow, sorts, f.sort, value => changeFilter('sort', value));
+    const search = el(filterRow, 'input');
+    search.type = 'search';
+    search.placeholder = '搜索笔记名称';
+    search.value = f.q;
+    search.addEventListener('change', () => changeFilter('q', search.value));
+    search.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) changeFilter('q', search.value);
+    });
     const actions = el(controls, 'div', undefined, 'tlt-actions');
-    el(actions, 'span', `共 ${list.length} 篇`, 'tlt-muted');
-    btn(actions, '随机学习（当前筛选）', () => p.randomStudy({ ...f, q: q.value }));
+    const total = el(actions, 'span', undefined, 'tlt-muted');
+    btn(actions, '随机学习（当前筛选）', () => p.randomStudy({ ...f, q: search.value }));
     btn(actions, '重置筛选', () => {
       this.filters = { count:'all', tag:'all', folder:'all', sort:'old', q:'', period:'all' };
       this.limit = 100;
       this.render();
     });
-    const scroll=el(controls,'div',undefined,'tlt-table-wrap');const table=el(scroll,'table',undefined,'tlt-table');const head=el(el(table,'thead'),'tr');for(const h of ['笔记','次数','最近学习','间隔','操作'])el(head,'th',h);const body=el(table,'tbody');for(const r of list.slice(0,this.limit)){const tr=el(body,'tr');const name=el(tr,'td');btn(name,r.file.basename,()=>p.openNote(r.file),'tlt-link');el(name,'div',r.tags.join(' ')||r.file.parent?.path||'','tlt-muted');el(tr,'td',r.s.exists?String(r.s.count):'—');el(tr,'td',r.s.last||'未知');el(tr,'td',r.days===null?'—':`${r.days}天`);const a=el(tr,'td');btn(a,'记录',()=>p.record(r.file));btn(a,'历史',()=>p.history(r.file));}if(!list.length)el(controls,'p','没有符合条件的笔记','tlt-muted');if(list.length>this.limit)btn(controls,'加载更多',()=>{this.limit+=100;this.render();});
+    const results = el(controls, 'div');
+    const drawNotes = () => {
+      const list = filterNotes(rows, f, today, p.settings.minDays);
+      total.textContent = '共 ' + list.length + ' 篇';
+      results.replaceChildren();
+      const scroll = el(results, 'div', undefined, 'tlt-table-wrap');
+      const table = el(scroll, 'table', undefined, 'tlt-table');
+      const head = el(el(table, 'thead'), 'tr');
+      for (const label of ['笔记', '次数', '最近学习', '间隔', '操作']) el(head, 'th', label);
+      const body = el(table, 'tbody');
+      for (const row of list.slice(0, this.limit)) {
+        const line = el(body, 'tr');
+        const name = el(line, 'td');
+        btn(name, row.file.basename, () => p.openNote(row.file), 'tlt-link');
+        el(name, 'div', row.tags.join(' ') || row.file.parent?.path || '', 'tlt-muted');
+        el(line, 'td', row.s.exists ? String(row.s.count) : '—');
+        el(line, 'td', row.s.last || '未知');
+        el(line, 'td', row.days === null ? '—' : row.days + '天');
+        const buttons = el(line, 'td');
+        btn(buttons, '记录', () => p.record(row.file));
+        btn(buttons, '历史', () => p.history(row.file));
+      }
+      if (!list.length) el(results, 'p', '没有符合条件的笔记', 'tlt-muted');
+      if (list.length > this.limit) btn(results, '加载更多', () => {
+        this.limit += 100;
+        drawNotes();
+      });
+    };
+    drawNotes();
   }
   renderReflections(root,rows){const p=this.p,f=this.rf,all=reflectionRows(rows),today=day();const stats=el(root,'div',undefined,'tlt-stats');for(const [label,value] of [['累计感悟',all.length],['涉及笔记',new Set(all.map(r=>r.file.path)).size],['今日感悟',all.filter(r=>r.date===today).length],['星标感悟',all.filter(r=>r.star).length]]){const c=el(stats,'div',undefined,'tlt-stat');el(c,'div',label,'tlt-muted');el(c,'strong',String(value));}
     const controls=el(root,'section',undefined,'tlt-section');const q=el(controls,'input');q.type='search';q.className='tlt-ref-search';q.placeholder='搜索笔记名称或感悟全文…';q.value=f.q;const filters=el(controls,'div',undefined,'tlt-filters');const tags=[...new Set(all.flatMap(r=>r.tags))].sort();const update=(k,v)=>{f[k]=v;this.refLimit=60;draw();};select(filters,[['all','全部标签'],...tags.map(x=>[x,x])],f.tag,v=>update('tag',v));select(filters,[['all','全部日期'],['today','今天'],['week','最近7天'],['month','最近30天']],f.period,v=>update('period',v));select(filters,[['new','最新优先'],['old','最早优先']],f.sort,v=>update('sort',v));select(filters,[['time','按时间分组'],['note','按笔记分组']],f.group,v=>update('group',v));const star=el(filters,'label',undefined,'tlt-star-filter');const check=el(star,'input');check.type='checkbox';check.checked=f.star;el(star,'span','仅看星标');check.addEventListener('change',()=>update('star',check.checked));const actions=el(controls,'div',undefined,'tlt-actions');const total=el(actions,'span',undefined,'tlt-muted');const get=()=>filterReflections(all,f,today);btn(actions,'随机回顾感悟',()=>{const list=get();if(!list.length)return new Notice('没有符合条件的感悟');p.showReflection(list[Math.floor(Math.random()*list.length)]);});btn(actions,'导出 Markdown',()=>p.exportReflections(get()));btn(actions,'复制 Markdown',async()=>{const list=get();if(!list.length)return new Notice('没有可复制的感悟');try{await navigator.clipboard.writeText(exportMarkdown(list));new Notice('已复制感悟汇总');}catch(e){new Notice('复制失败，可使用导出 Markdown');}});btn(actions,'重置筛选',()=>{this.rf={q:'',tag:'all',period:'all',sort:'new',group:'time',star:false};this.refLimit=60;this.render();});const result=el(root,'div',undefined,'tlt-ref-results');

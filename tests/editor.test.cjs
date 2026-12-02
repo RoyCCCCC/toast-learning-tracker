@@ -90,7 +90,7 @@ const originalLoad = Module._load;
 Module._load = function (id, ...args) {
   return id === 'obsidian' ? obsidian : originalLoad.call(this, id, ...args);
 };
-const { change, parse, reflectionRows, TextModal } = require('../src/main.js')._test;
+const { change, parse, reflectionRows, TextModal } = require('../dist/build/main.js')._test;
 Module._load = originalLoad;
 
 test('modal preserves drafts on Escape, guards IME, and serializes repeated saves', async () => {

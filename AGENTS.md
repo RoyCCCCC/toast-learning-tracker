@@ -11,7 +11,7 @@
 
 ## 验证和提交
 
-- 修改后运行 `npm ci`、`npm run typecheck`、`npm test`、`npm run build`、`node --check dist/build/main.js` 和 `python .github/scripts/package_release.py`。保留现有测试，覆盖有回归风险的情形。
+- 修改后运行 `npm ci`、`npm run typecheck`、`npm run build`、`npm test`、`node --check dist/build/main.js` 和 `python .github/scripts/package_release.py`。保留现有测试，覆盖有回归风险的情形。
 - 记录验证范围。仅将实际验证的功能标记为已完成。Obsidian 客户端行为需使用独立测试库验证。
 - 只提交插件源码、测试、文档和工程配置。排除个人笔记、知识库设置、`data.json`、凭据、缓存和依赖安装目录。
 - 打包后核对 ZIP 中的插件目录名、`manifest.json`、`main.js`、`styles.css` 及版本。通过 GitHub Release 分发 ZIP 与三个运行文件。

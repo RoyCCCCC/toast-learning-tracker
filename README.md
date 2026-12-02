@@ -88,8 +88,8 @@ study_note_stars:
 ```sh
 npm ci
 npm run typecheck
-npm test
 npm run build
+npm test
 node --check dist/build/main.js
 python .github/scripts/package_release.py
 ```
