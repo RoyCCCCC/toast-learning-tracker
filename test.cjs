@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');const Module=require('node:module');const orig=Module._load;Module._load=function(name,...args){if(name==='obsidian')return {Plugin:class{},ItemView:class{},Modal:class{},PluginSettingTab:class{}};return orig.call(this,name,...args)};
-const {change,parse,scope,dateDiff,dateKey,day,learningPreview,reflectionRows,filterReflections,randomCandidates,exportMarkdown}=require('./main.js')._test;
+const {change,parse,scope,dateDiff,dateKey,day,learningPreview,reflectionRows,filterReflections,randomCandidates,exportMarkdown}=require('./src/main.js')._test;
 const tests=[];function t(name,fn){fn();tests.push(name);console.log('PASS',name);}
 t('新笔记默认1次',()=>{const f={tags:['a']};change(f,'init-new','2026-12-01');assert.equal(f.study_count,1);assert.deepEqual(f.tags,['a']);assert.equal(f.first_studied,'2026-12-01');});
 t('同日去重',()=>{const f={};change(f,'init-new','2026-12-01');assert.equal(change(f,'record','2026-12-01').changed,false);assert.equal(f.study_count,1);});

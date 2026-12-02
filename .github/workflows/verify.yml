@@ -21,10 +21,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install build and test dependencies
+        run: npm install --no-audit --no-fund
+      - name: Type-check the Markdown editor
+        run: npm run typecheck
+      - name: Build the installable plugin
+        run: npm run build
       - name: Check JavaScript syntax
-        run: node --check main.js
+        run: |
+          node --check src/main.js
+          node --check src/workflow.js
+          node --check dist/build/main.js
       - name: Run plugin tests
-        run: node test.cjs
+        run: npm test
       - name: Verify manifest and build install ZIP
         run: python .github/scripts/package_release.py
       - uses: actions/upload-artifact@v4
@@ -32,3 +41,5 @@ jobs:
           name: install-package
           path: dist/*.zip
           if-no-files-found: error
+      - name: Record the resolved dependency lock
+        run: cat package-lock.json

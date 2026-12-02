@@ -26,3 +26,35 @@
 .tlt-ref-search{width:100%;box-sizing:border-box}.tlt-star-filter{display:flex;align-items:center;gap:5px;font-size:var(--font-ui-small);white-space:nowrap}.tlt-star-filter input{min-width:0!important}.tlt-ref-group{font-size:var(--font-ui-medium);color:var(--text-muted);margin:20px 0 9px!important}.tlt-ref-card{background:var(--background-primary);border:1px solid var(--background-modifier-border);border-radius:10px;padding:14px 17px;margin:9px 0;min-width:0}.tlt-ref-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.tlt-ref-head .tlt-link{font-weight:600;font-size:var(--font-ui-medium)}.tlt-ref-card>.tlt-muted{margin:4px 0 12px}.tlt-ref-card>.tlt-markdown{border-top:1px solid var(--background-modifier-border);padding:12px 0 2px}.tlt-ref-actions{justify-content:flex-end}.tlt-ref-actions button,.tlt-star-button,.tlt-star-active{font-size:var(--font-ui-smaller);box-shadow:none;background:transparent}.tlt-star-active{color:var(--color-yellow,#d8aa50)!important;font-weight:600}.tlt-history-actions .tlt-star-active{color:var(--color-yellow,#d8aa50)}
 @container (max-width:480px){.tlt-note-bar button.tlt-note-history{padding:3px 5px}.tlt-history-label{font-size:10px}.tlt-note-count{font-size:10px}}
 @media(max-width:600px){.tlt-ref-card{padding:12px}.tlt-top-actions button{padding:6px 9px}.tlt-note-bar button.tlt-note-history{padding:3px 5px}.tlt-history-label{font-size:10px}}
+.tlt-editor-modal {
+  width: min(740px, calc(100vw - 24px));
+}
+
+.tlt-reflection-editor .cm-editor {
+  min-height: 11rem;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.tlt-reflection-editor .cm-editor.cm-focused {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.tlt-reflection-editor .cm-scroller {
+  max-height: min(48vh, 25rem);
+  overflow: auto;
+  font-family: var(--font-monospace);
+  font-size: var(--font-text-size);
+}
+
+.tlt-reflection-editor .cm-content {
+  padding: 0.6rem 0.45rem;
+  caret-color: var(--text-normal);
+}
+
+.tlt-reflection-editor .cm-placeholder {
+  color: var(--text-muted);
+}

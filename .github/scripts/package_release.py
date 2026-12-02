@@ -6,7 +6,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
-INSTALL_FILES = ("manifest.json", "main.js", "styles.css")
+BUILD_DIR = ROOT / "dist" / "build"
 STRING_FIELDS = ("id", "name", "version", "minAppVersion", "description", "author")
 VERSION_PATTERN = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 PLUGIN_ID_PATTERN = r"[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -37,12 +37,21 @@ def validate_manifest(manifest_bytes):
 
 
 def main():
-    payloads = {name: (ROOT / name).read_bytes() for name in INSTALL_FILES}
+    payloads = {
+        "manifest.json": (ROOT / "manifest.json").read_bytes(),
+        "main.js": (BUILD_DIR / "main.js").read_bytes(),
+        "styles.css": (ROOT / "styles.css").read_bytes(),
+        "LICENSE": (ROOT / "LICENSE").read_bytes(),
+        "THIRD-PARTY-LICENSES.txt": (BUILD_DIR / "THIRD-PARTY-LICENSES.txt").read_bytes(),
+    }
     for name, data in payloads.items():
         if not data.strip():
             raise ValueError(f"Empty install file: {name}")
 
     manifest = validate_manifest(payloads["manifest.json"])
+    package = json.loads((ROOT / "package.json").read_bytes())
+    if package["version"] != manifest["version"] or package["name"] != manifest["id"]:
+        raise ValueError("package.json and manifest.json ID/version must match")
     output = ROOT / "dist" / f"Toast-Obsidian-Learning-Tracker-v{manifest['version']}.zip"
     output.parent.mkdir(exist_ok=True)
     entries = {f"{manifest['id']}/{name}": data for name, data in payloads.items()}
@@ -50,15 +59,13 @@ def main():
     with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
         for path, data in entries.items():
             archive.writestr(path, data)
-        archive.write(ROOT / "LICENSE", f"{manifest['id']}/LICENSE")
 
     with ZipFile(output) as archive:
-        license_path = f"{manifest['id']}/LICENSE"
-        if archive.namelist() != [*entries, license_path] or archive.testzip() is not None:
+        if archive.namelist() != list(entries) or archive.testzip() is not None:
             raise ValueError("Install ZIP file list or CRC check failed")
         for path, data in entries.items():
             if archive.read(path) != data:
-                raise ValueError(f"Install ZIP differs from the repository file: {path}")
+                raise ValueError(f"Install ZIP differs from the packaged file: {path}")
 
     print(f"Validated manifest and install ZIP: {output.name} ({manifest['id']})")
 
