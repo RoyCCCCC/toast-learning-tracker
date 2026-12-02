@@ -233,7 +233,45 @@ class TextModal extends Modal {
     this.modalEl.addEventListener('compositionstart', this.beginComposition, true);
     this.modalEl.addEventListener('compositionend', this.endComposition, true);
     this.modalEl.addEventListener('keydown', this.keyHandler, true);
-    this.editor.focus();
+    this.focusEditorOnOpen(host);
+  }
+
+  focusEditorOnOpen(host) {
+    const document = host.ownerDocument;
+    const win = document.defaultView;
+    const opener = document.activeElement;
+    const focus = () => {
+      const active = document.activeElement;
+      const withinOpeningModal = this.modalEl.contains(active) || active === opener || active === document.body;
+      if (host.isConnected && !host.hidden && withinOpeningModal && !host.contains(active)) {
+        this.editor.focus();
+      }
+    };
+    focus();
+    if (!win) return;
+
+    // The host can apply its initial modal focus after onOpen returns.
+    const retry = () => win.queueMicrotask(() => {
+      if (this.cancelOpeningFocus === cancel) focus();
+    });
+    const onFocus = event => {
+      if (!host.contains(event.target)) retry();
+    };
+    const cancel = () => {
+      win.cancelAnimationFrame(frame);
+      win.clearTimeout(timer);
+      this.modalEl.removeEventListener('focusin', onFocus);
+      this.modalEl.removeEventListener('pointerdown', cancel, true);
+      this.modalEl.removeEventListener('keydown', cancel, true);
+      this.cancelOpeningFocus = null;
+    };
+    const frame = win.requestAnimationFrame(focus);
+    const timer = win.setTimeout(cancel, 250);
+    this.cancelOpeningFocus = cancel;
+    this.modalEl.addEventListener('focusin', onFocus);
+    this.modalEl.addEventListener('pointerdown', cancel, true);
+    this.modalEl.addEventListener('keydown', cancel, true);
+    retry();
   }
 
   close() {
@@ -242,6 +280,7 @@ class TextModal extends Modal {
 
   onClose() {
     this.closed = true;
+    this.cancelOpeningFocus?.();
     this.modalEl.removeEventListener('keydown', this.keyHandler, true);
     this.modalEl.removeEventListener('compositionstart', this.beginComposition, true);
     this.modalEl.removeEventListener('compositionend', this.endComposition, true);
@@ -264,7 +303,7 @@ class TrackerView extends ItemView{
     this.mdOwner?.unload();this.mdOwner=null;
     const root=this.contentEl;const focused=root.ownerDocument.activeElement;const searchFocused=focused?.classList.contains('tlt-ref-search')&&root.contains(focused);const caret=searchFocused?focused.selectionStart:null;root.empty();root.addClass('tlt-root');const p=this.p,today=day(), rows=p.rows(),active=rows.filter(r=>r.s.tracking),untracked=rows.filter(r=>!r.s.exists&&!r.error),paused=rows.filter(r=>r.s.exists&&!r.s.tracking),errors=rows.filter(r=>r.error),tracked=active;
     const top=el(root,'div',undefined,'tlt-header');el(top,'h2','知识学习中心');el(top,'div','Toast · Learning Tracker','tlt-muted');
-    const primary=el(root,'div',undefined,'tlt-top-actions');iconButton(primary,'shuffle','随机学习一篇',()=>p.randomStudy(),'mod-cta');if(p.settings.randomDeduplicate)btn(primary,'重新开始本轮',()=>p.resetRandom());iconButton(primary,'pen-line','学习感悟',()=>{this.tab='reflections';this.render();});
+    const primary=el(root,'div',undefined,'tlt-top-actions');iconButton(primary,'shuffle','随机学习一篇',()=>p.randomStudy(),'mod-cta');iconButton(primary,'pen-line','学习感悟',()=>{this.tab='reflections';this.render();});
     const tabs=el(root,'div',undefined,'tlt-center-tabs');for(const [key,label] of [['notes','知识笔记'],['reflections','学习感悟']]){const b=btn(tabs,label,()=>{this.tab=key;this.render();},this.tab===key?'tlt-tab-active':'');b.setAttribute('aria-pressed',String(this.tab===key));}
     if(this.tab==='reflections'){this.renderReflections(root,rows);if(searchFocused){const input=root.querySelector('.tlt-ref-search');input?.focus();if(caret!==null)input?.setSelectionRange(caret,caret);}return;}
     const current=p.current();if(current){const box=el(root,'section',undefined,'tlt-current');el(box,'div','当前笔记 · '+current.basename,'tlt-title');const r=p.row(current);el(box,'div',r.error?r.error:r.s.exists?`学习 ${r.s.count} 次 · 最近 ${r.s.last||'未知'}${r.s.tracking?'':' · 已停止追踪'}`:'尚未初始化','tlt-muted');const a=el(box,'div',undefined,'tlt-actions');btn(a,'记录学习',()=>p.record(current),'mod-cta');btn(a,'查看记录',()=>p.history(current));}
@@ -311,6 +350,9 @@ class TrackerView extends ItemView{
       this.limit = 100;
       this.render();
     });
+    if (p.settings.randomDeduplicate) {
+      btn(actions, '重新开始本轮', () => p.resetRandom(), 'tlt-link tlt-round-reset');
+    }
     const results = el(controls, 'div');
     const drawNotes = () => {
       const list = filterNotes(rows, f, today, p.settings.minDays);
@@ -609,7 +651,7 @@ class LearningTracker extends Plugin{
     const candidates = randomCandidates(filtered, today, this.settings.randomSkipToday);
     try {
       const status = await this.randomSession.open(candidates, this.settings.randomDeduplicate, file => this.openRandomNote(file));
-      if (status === 'finished') new Notice('本轮候选已抽完。可选择「重新开始本轮」。');
+      if (status === 'finished') new Notice('本轮候选已抽完。可在「知识笔记 → 查漏补缺」重新开始本轮。');
       if (status === 'empty') new Notice('当前条件下没有可随机学习的笔记');
     } catch (error) {
       new Notice('随机学习打开失败：' + error.message);

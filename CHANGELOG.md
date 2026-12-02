@@ -8,6 +8,7 @@
 - 感悟弹窗使用 CodeMirror 6，支持 Markdown 常用快捷键、列表续写、撤销和重做。保存和关闭时尽力恢复原笔记的选区和滚动位置。
 - 每篇笔记在插件配置内保留最近草稿，支持自动保存、光标恢复和清除。
 - 两个随机学习入口共享会话去重，支持显式重置，新增打开标签页的设置。
+- 打开记录弹窗时自动聚焦感悟编辑器。「重新开始本轮」移至知识笔记的查漏补缺区。
 - 正式名称和插件 ID 更新为 Toast Learning Tracker 与 `toast-learning-tracker`。首次启用可迁移已识别的旧设置，沿用原笔记 YAML。
 
 ## [1.2.0](https://github.com/RoyCCCCC/toast-learning-tracker/releases/tag/v1.2.0)
