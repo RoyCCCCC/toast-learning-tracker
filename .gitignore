@@ -1,0 +1,7 @@
+.obsidian/
+data.json
+node_modules/
+__pycache__/
+/dist/
+.env
+.env.*
